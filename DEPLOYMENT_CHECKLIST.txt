@@ -1,0 +1,337 @@
+# TACOS Deployment Checklist
+
+## Pre-Deployment (Your Computer)
+
+- [ ] USB stick available (20GB+ recommended)
+- [ ] USB stick formatted (FAT32, exFAT, or ext4)
+- [ ] Python 3 installed on your computer
+- [ ] All TACOS files together in one folder
+- [ ] Library folder populated with guides
+- [ ] Models folder contains GGUF files
+- [ ] Maps folder contains mbtiles files (optional)
+
+## USB Preparation (Your Computer)
+
+```bash
+# Method 1: Using prepare_usb.py (automatic)
+python3 prepare_usb.py
+# Follow prompts
+
+# Method 2: Manual copy
+# Copy all TACOS/ folder to USB root
+# USB should have: /TACOS/TACOSv2v5.py, /TACOS/library/, etc.
+```
+
+- [ ] Run prepare_usb.py or manually copy
+- [ ] Verify USB contents:
+  - [ ] TACOSv2v5.py present
+  - [ ] requirements.txt present
+  - [ ] setup_rpi.sh present
+  - [ ] library/ folder with content
+  - [ ] models/ folder with .gguf files
+  - [ ] README.md and documentation files
+- [ ] Total size reasonable (not exceeding USB capacity)
+- [ ] USB stick safely ejected
+
+## Raspberry Pi Setup (First Time)
+
+### Hardware Preparation
+- [ ] Raspberry Pi 5 powered up
+- [ ] Raspberry Pi OS Lite 64-bit installed
+- [ ] Network cable connected (needed for setup only)
+- [ ] Sufficient power supply (5V 3A+)
+- [ ] USB stick inserted
+- [ ] SSH or terminal access ready
+
+### File Transfer
+```bash
+# Mount USB stick
+sudo mkdir -p /mnt/usb
+sudo mount /dev/sda1 /mnt/usb
+# (adjust /dev/sda1 if needed - check with: lsblk)
+
+# Copy TACOS to home
+cp -r /mnt/usb/TACOS ~/TACOS
+cd ~/TACOS
+```
+
+- [ ] Connected to Raspberry Pi
+- [ ] USB stick mounted at /mnt/usb
+- [ ] TACOS copied to ~/TACOS
+- [ ] Current directory is ~/TACOS
+- [ ] Files are readable:
+  ```bash
+  ls -la ~/TACOS/setup_rpi.sh
+  # Should show the file, not "No such file"
+  ```
+
+### System Setup
+```bash
+# Run the setup script (takes 20-40 minutes)
+sudo bash setup_rpi.sh
+```
+
+- [ ] Running setup_rpi.sh with sudo
+- [ ] Waiting for completion (do not interrupt)
+- [ ] No errors reported (warnings are OK)
+- [ ] Script completed successfully
+- [ ] Virtual environment created (venv/ folder exists)
+- [ ] Python packages installed
+
+### Verification
+```bash
+# Run verification script
+bash verify_install.sh
+```
+
+- [ ] Verify script runs without errors
+- [ ] All green checkmarks (✓)
+- [ ] Yellow warnings (⚠) are OK
+- [ ] Output shows "TACOS is ready to use!"
+- [ ] All required packages listed
+
+### First Run Test
+```bash
+# Activate virtual environment
+source ~/TACOS/venv/bin/activate
+
+# Start TACOS
+python3 TACOSv2v5.py
+```
+
+- [ ] TACOS starts without errors
+- [ ] Main menu displays
+- [ ] Can navigate with arrow keys
+- [ ] Can press ESC to go back
+- [ ] Can exit cleanly
+
+## Features Testing (Optional)
+
+### Offline Library
+- [ ] Press down arrow to "Offline Library"
+- [ ] Press ENTER
+- [ ] Categories appear (combat_guides, farming_guides, etc.)
+- [ ] Can select a category
+- [ ] Files list appears
+- [ ] Can select a PDF or TXT file
+- [ ] Content displays
+
+### Global Search (if library has PDFs)
+- [ ] "Global Search" → "Rebuild Index" (first time only)
+- [ ] Wait for indexing to complete
+- [ ] Can search for keywords
+- [ ] Results display
+- [ ] Can open PDFs from results
+
+### System Stats
+- [ ] "System Stats" menu
+- [ ] CPU usage displays
+- [ ] Memory usage displays
+- [ ] Disk usage displays (should be low on fresh Pi)
+- [ ] CPU temperature displays (if Linux)
+- [ ] Can monitor in real-time
+
+### GPS (optional, if hardware present)
+- [ ] GPS device connected to Pi
+- [ ] "GPS Status" menu
+- [ ] Shows "No GPS fix" or shows coordinates
+- [ ] If coordinates appear, GPS is working
+- [ ] MGRS coordinates display (if mgrs installed)
+
+### Notes
+- [ ] "Notes" → "Create Note"
+- [ ] Type a note
+- [ ] Type `:wq` on new line
+- [ ] Note saves
+- [ ] Can view saved note
+
+### LLM Assistant (if model present)
+- [ ] "LLM Assistant" menu
+- [ ] Model loads (shows "LOADING AI MODULE")
+- [ ] Prompt appears ("YOU:")
+- [ ] Type a question
+- [ ] Press ENTER
+- [ ] Response appears (may take 10-30 seconds on Pi5)
+- [ ] Type "exit" to return
+
+## Network Configuration (Optional)
+
+If your cyberdeck will have periodic network access:
+
+```bash
+# Enable SSH for remote access
+sudo systemctl enable ssh
+sudo systemctl start ssh
+
+# Useful for:
+# - Remote management
+# - Copying files from main computer
+# - System updates (but optional, not required)
+```
+
+- [ ] SSH enabled (if desired)
+- [ ] Can access Pi remotely from computer
+
+## GPS Setup (Optional, if GPS hardware present)
+
+```bash
+# Enable GPSd as system service
+sudo systemctl enable gpsd
+sudo systemctl start gpsd
+
+# Verify it's running
+sudo systemctl status gpsd
+```
+
+- [ ] GPS hardware detected (/dev/ttyACM0 or /dev/ttyUSB0)
+- [ ] GPSd service enabled and running
+- [ ] Can get GPS fix in TACOS menu
+
+## Post-Setup Cleanup
+
+```bash
+# Unmount USB stick
+sudo umount /mnt/usb
+
+# Optional: Remove USB stick from Pi
+# Can still run TACOS from ~/TACOS
+```
+
+- [ ] USB stick unmounted
+- [ ] USB stick removed (if desired)
+- [ ] TACOS still runs from ~/TACOS
+
+## Daily Usage
+
+### Starting TACOS
+```bash
+cd ~/TACOS
+source venv/bin/activate
+python3 TACOSv2v5.py
+```
+
+- [ ] Change to TACOS directory
+- [ ] Activate virtual environment
+- [ ] Start TACOS
+- [ ] Menu appears
+- [ ] All features accessible
+
+### Stopping TACOS
+- [ ] Press ESC from main menu
+- [ ] Or Ctrl+C if needed
+- [ ] Application closes cleanly
+
+## Maintenance (Periodic)
+
+### Monthly
+```bash
+# Check system health
+bash verify_install.sh
+
+# Clean up old files (optional)
+rm -rf ~/TACOS/tacos.db  # Rebuilds on next Global Search
+```
+
+- [ ] Run verify_install.sh
+- [ ] All systems report OK
+- [ ] No critical errors
+
+### As-Needed
+```bash
+# Update model in models/ folder
+# Copy new GGUF file to models/
+cp /path/to/new-model.gguf ~/TACOS/models/
+
+# Update library files
+# Copy new PDFs to library/
+
+# Rebuild search index (from TACOS menu)
+# Global Search → Rebuild Index
+```
+
+- [ ] New models/PDFs tested
+- [ ] Search index rebuilds successfully
+
+## Deployment Success Criteria
+
+✅ **TACOS is successfully deployed when:**
+
+1. TACOS starts without errors
+2. Main menu displays correctly
+3. All 8 menu options work:
+   - [ ] LLM Assistant (even if model loads slowly)
+   - [ ] Offline Library (if library has content)
+   - [ ] Global Search (if library has PDFs)
+   - [ ] GPS Status (even if "No GPS fix" - hardware dependent)
+   - [ ] Launch GPXSee (even if not installed - warning OK)
+   - [ ] Notes (creates and reads notes)
+   - [ ] System Stats (displays metrics)
+   - [ ] Exit (closes cleanly)
+4. No crashes or unhandled exceptions
+5. Navigation works with arrow keys and ENTER
+6. Response times are acceptable for Pi5
+
+## Emergency Procedures
+
+If something breaks:
+
+```bash
+# Full reset of environment
+rm -rf ~/TACOS/venv ~/TACOS/tacos.db
+
+# Reinstall
+cd ~/TACOS
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+
+# Verify
+bash verify_install.sh
+```
+
+- [ ] Understood emergency reset procedure
+- [ ] Know how to fully reinstall if needed
+
+## Backup & Restore
+
+```bash
+# Backup important data
+cp -r ~/TACOS/notes ~/TACOS/notes.backup
+cp ~/TACOS/tacos.db ~/TACOS/tacos.db.backup 2>/dev/null || true
+
+# Restore if needed
+rm -rf ~/TACOS/notes
+cp -r ~/TACOS/notes.backup ~/TACOS/notes
+```
+
+- [ ] Know how to backup notes
+- [ ] Know how to backup search database
+- [ ] Know how to restore from backup
+
+---
+
+## Sign-Off
+
+**Deployment Date:** _______________
+
+**Deployed By:** _______________
+
+**Pi Hostname:** _______________
+
+**Pi IP Address:** _______________
+
+**Notable Issues/Workarounds:**
+_______________________________________________
+
+**Additional Notes:**
+_______________________________________________
+
+---
+
+**TACOS is now ready for field deployment!**
+
+For ongoing support, refer to:
+- QUICK_START.txt (on-device reference)
+- README.md (detailed guide)
+- TROUBLESHOOTING_PI.txt (problem solving)
+- DEPLOYMENT_SUMMARY.txt (overview)

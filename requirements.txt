@@ -1,0 +1,8 @@
+readchar==4.0.1
+psutil==5.9.8
+llama-cpp-python==0.2.70
+PyPDF2==3.0.1
+mgrs==1.4.6
+gpsd-py3==0.2.3
+pyserial==3.5
+pynmea2==1.19.2

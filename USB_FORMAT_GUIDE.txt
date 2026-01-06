@@ -1,0 +1,80 @@
+# USB Stick Formatting Instructions
+
+Your USB drive (E:) appears to be corrupted or unformatted.
+
+## Option 1: Using the Batch Script (Easiest)
+
+1. Right-click on `format_usb.bat` in TACOS folder
+2. Select "Run as Administrator"
+3. Follow the prompts
+4. After formatting, run `python3 prepare_usb.py`
+
+## Option 2: Using Windows File Manager
+
+1. Plug in USB stick
+2. Open File Manager
+3. Right-click on E: drive
+4. Select "Format"
+5. Settings:
+   - File System: FAT32 (or exFAT)
+   - Allocation unit size: Default
+   - Volume label: TACOS (optional)
+6. Click "Start" then "OK"
+7. Wait for formatting to complete
+
+## Option 3: Using PowerShell (Advanced)
+
+```powershell
+# Run PowerShell as Administrator
+# Replace E with your actual drive letter
+
+# Check current status
+Get-Volume E
+
+# Format as FAT32
+Format-Volume -DriveLetter E -FileSystem FAT32 -NewFileSystemLabel "TACOS" -Confirm:$false
+```
+
+## Option 4: Using Disk Management (Advanced)
+
+1. Press `Win + X` and select "Disk Management"
+2. Find your USB drive (usually the smallest one)
+3. Right-click on the partition
+4. Select "Format"
+5. Set:
+   - Volume label: TACOS
+   - File system: FAT32
+   - Quick Format: Checked
+6. Click OK
+
+---
+
+## After Formatting
+
+Once your USB stick is formatted:
+
+```bash
+python3 prepare_usb.py
+# Select E: when prompted
+```
+
+---
+
+## Important Notes
+
+- **FAT32 is recommended** - compatible with both Windows, Mac, and Linux (Raspberry Pi)
+- **exFAT also works** - faster, but some systems may need additional drivers
+- **NTFS won't work on Raspberry Pi** - avoid this
+- **Quick Format is safe** - use it to save time
+- **All data will be erased** - back up any important files first
+
+---
+
+## If Still Having Issues
+
+1. Try a different USB stick
+2. Check if USB stick is write-protected (look for physical switch)
+3. Check in Device Manager if USB is recognized
+4. Try different USB port
+5. Restart computer and try again
+

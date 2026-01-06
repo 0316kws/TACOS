@@ -1,0 +1,433 @@
+# TACOS Raspberry Pi Troubleshooting Guide
+
+## Pre-Deployment Checklist
+
+Before running setup_rpi.sh:
+```bash
+# Update system first
+sudo apt update && sudo apt upgrade -y
+
+# Verify Python 3.9+
+python3 --version
+
+# Check available disk space
+df -h /home
+# Should have at least 2GB free
+```
+
+## Installation Issues
+
+### Issue: "sudo: bash: command not found"
+**Solution:**
+```bash
+# Use sh instead
+sudo sh setup_rpi.sh
+```
+
+### Issue: "Python 3 not found"
+**Solution:**
+```bash
+sudo apt install python3 python3-dev python3-pip -y
+```
+
+### Issue: Setup script hangs or stalls
+**Solution:**
+```bash
+# Check if apt-get is locked
+sudo lsof /var/lib/apt/lists/lock
+# If locked, wait or reboot
+
+# Kill any stuck processes
+sudo pkill -9 apt
+sudo pkill -9 apt-get
+
+# Try setup again
+sudo bash setup_rpi.sh
+```
+
+### Issue: "No space left on device"
+**Solution:**
+```bash
+# Check disk usage
+df -h
+
+# Clean up old packages
+sudo apt autoclean && sudo apt autoremove
+
+# If still full, delete unnecessary files
+sudo du -sh /var/lib/* | sort -hr | head
+sudo rm -rf /var/log/apt/history.log
+```
+
+## Python Package Issues
+
+### Issue: "ModuleNotFoundError: No module named 'readchar'"
+**Solution:**
+```bash
+# Activate venv
+cd ~/TACOS
+source venv/bin/activate
+
+# Reinstall packages
+pip install --upgrade pip
+pip install -r requirements.txt
+```
+
+### Issue: "llama_cpp import fails"
+**Solution:**
+```bash
+# This is complex to compile on ARM64
+cd ~/TACOS
+source venv/bin/activate
+
+# Remove old version
+pip uninstall llama-cpp-python -y
+
+# Reinstall with correct flags
+export CMAKE_ARGS="-DLLAMA_ARM64=on"
+pip install --no-cache-dir llama-cpp-python==0.2.70
+
+# This takes 10-30 minutes, be patient
+```
+
+### Issue: "PyPDF2 errors when reading PDFs"
+**Solution:**
+```bash
+# Some PDFs need poppler
+sudo apt install libpoppler-cpp-dev -y
+
+# Reinstall PyPDF2
+source ~/TACOS/venv/bin/activate
+pip install --upgrade PyPDF2
+```
+
+## Runtime Issues
+
+### Issue: "TACOS crashes on startup"
+**Solution:**
+```bash
+# Check what's happening
+python3 TACOSv2v5.py 2>&1 | head -20
+
+# Look for missing models or library paths
+ls -la ~/TACOS/library/
+ls -la ~/TACOS/models/
+```
+
+### Issue: "Library not found" error
+**Solution:**
+```bash
+# Verify library folder exists and has content
+ls -R ~/TACOS/library/ | head -20
+
+# If empty, copy from USB stick
+sudo mount /dev/sda1 /mnt/usb
+cp -r /mnt/usb/TACOS/library/* ~/TACOS/library/
+```
+
+### Issue: "Model not found" error
+**Solution:**
+```bash
+# Check what models you have
+ls -lh ~/TACOS/models/*.gguf
+
+# If empty, copy GGUF file from USB
+cp /mnt/usb/TACOS/models/*.gguf ~/TACOS/models/
+
+# Verify file is readable
+file ~/TACOS/models/*.gguf
+# Should show: GGUF format
+```
+
+### Issue: TACOS runs very slowly
+**Symptoms:** Menu navigation laggy, responses take minutes
+
+**Solution:**
+```bash
+# 1. Check CPU usage
+top -b -n 1 | head -15
+# Pi5 should show 8 cores
+
+# 2. Check temperature
+cat /sys/class/thermal/thermal_zone0/temp
+# Divide by 1000 for Celsius; should be <70°C
+
+# 3. Check memory
+free -h
+# Should have >500MB free
+
+# 4. Check disk I/O
+iostat -x 1 5
+# If disk % is high, system is thrashing
+
+# Solution: Close other processes
+ps aux | grep -E 'python|apt|update|upgrade'
+sudo systemctl stop apt-daily-upgrade.service 2>/dev/null
+```
+
+### Issue: "Illegal instruction" error
+**Symptoms:** Crash with message about CPU instruction
+
+**Solution:**
+```bash
+# Your Pi may need different compilation flags
+# Check CPU features
+cat /proc/cpuinfo | grep -i flags | head -1
+
+# Reinstall llama-cpp-python with minimal flags
+source ~/TACOS/venv/bin/activate
+pip uninstall llama-cpp-python -y
+
+# Try without ARM64 flag
+pip install llama-cpp-python==0.2.70
+
+# If still fails, try older version
+pip install llama-cpp-python==0.2.50
+```
+
+## GPS Issues
+
+### Issue: "GPS Status: No GPS fix"
+**Solution 1 (gpsd daemon):**
+```bash
+# Check if gpsd is running
+sudo systemctl status gpsd
+
+# Start it
+sudo systemctl start gpsd
+
+# Test with
+gpsd -D 5 /dev/ttyACM0
+# Watch for "TPV" messages for 20 seconds
+
+# Enable on boot
+sudo systemctl enable gpsd
+```
+
+**Solution 2 (check hardware):**
+```bash
+# List serial devices
+ls /dev/tty* | grep -E "ACM|USB"
+
+# Test device is readable
+sudo cat /dev/ttyACM0 | head -5
+# Should see GPS NMEA sentences like: $GPRMC...
+
+# Grant permissions
+sudo usermod -a -G dialout $USER
+# Then log out and back in
+```
+
+### Issue: "GPS device locked by another process"
+**Solution:**
+```bash
+# Find what has it open
+sudo lsof /dev/ttyACM0
+
+# Kill the process
+sudo kill -9 <PID>
+
+# Or disable conflicting service
+sudo systemctl stop serial-getty@ttyACM0.service 2>/dev/null
+sudo systemctl disable serial-getty@ttyACM0.service 2>/dev/null
+```
+
+### Issue: MGRS coordinates not showing
+**Solution:**
+```bash
+# mgrs library is optional
+source ~/TACOS/venv/bin/activate
+pip install mgrs
+
+# It should now work
+python3 -c "import mgrs; print(mgrs.MGRS().toMGRS(51.5, 0))"
+# Should output something like: 30UWD...
+```
+
+## System Issues
+
+### Issue: Raspberry Pi overheating
+**Symptoms:** CPU Temp >80°C, throttling
+
+**Solution:**
+```bash
+# 1. Reduce LLM threads
+# Edit TACOSv2v5.py, find:
+#   n_threads = max(1, os.cpu_count() - 2)
+# Change to:
+#   n_threads = 2  # Conservative
+
+# 2. Reduce LLM context size
+# In same file, find:
+#   _llm = Llama(model_path=..., n_ctx=4096, ...)
+# Change to:
+#   _llm = Llama(model_path=..., n_ctx=2048, ...)
+
+# 3. Check airflow
+# Ensure heat sink is attached and clear of dust
+
+# 4. Monitor in real-time
+watch -n 1 'cat /sys/class/thermal/thermal_zone0/temp'
+```
+
+### Issue: "Memory exhausted" during indexing
+**Symptoms:** Crashes while rebuilding search index
+
+**Solution:**
+```bash
+# Increase swap (temporary)
+sudo dphys-swapfile swapoff
+sudo nano /etc/dphys-swapfile
+# Change CONF_SWAPSIZE=100 to CONF_SWAPSIZE=1024
+sudo dphys-swapfile setup
+sudo dphys-swapfile swapon
+
+# Try indexing again
+source ~/TACOS/venv/bin/activate
+python3 TACOSv2v5.py
+# Menu: Global Search → Rebuild Index
+
+# After successful index, reduce swap back
+sudo nano /etc/dphys-swapfile  # Set CONF_SWAPSIZE=100
+sudo dphys-swapfile swapoff && sudo dphys-swapfile setup && sudo dphys-swapfile swapon
+```
+
+## File Permission Issues
+
+### Issue: "Permission denied" on setup or running
+**Solution:**
+```bash
+# Make scripts executable
+chmod +x ~/TACOS/setup_rpi.sh
+chmod +x ~/TACOS/verify_install.sh
+
+# Fix ownership if needed
+sudo chown -R $USER:$USER ~/TACOS
+
+# Try again
+cd ~/TACOS && source venv/bin/activate
+```
+
+## Display/Terminal Issues
+
+### Issue: Text is garbled or misaligned
+**Solution:**
+```bash
+# Set terminal encoding
+export LC_ALL=en_US.UTF-8
+export LANG=en_US.UTF-8
+export LANGUAGE=en_US.UTF-8
+
+# Make permanent
+echo 'export LC_ALL=en_US.UTF-8' >> ~/.bashrc
+source ~/.bashrc
+```
+
+### Issue: "readchar" not working (arrow keys don't respond)
+**Solution:**
+```bash
+# Ensure terminal is in raw mode
+stty -echo
+
+# Test keys
+python3 -c "import readchar; print(readchar.readkey())"
+# Press arrow key, should print escape code
+
+# Check terminal type
+echo $TERM
+# Should be 'linux' or 'xterm' (not 'dumb')
+```
+
+## Virtual Environment Issues
+
+### Issue: "source: command not found"
+**Solution:**
+```bash
+# You're in wrong shell, use:
+. ~/TACOS/venv/bin/activate
+# (dot-space instead of source)
+
+# Or use explicit path
+/home/pi/TACOS/venv/bin/python3 TACOSv2v5.py
+```
+
+### Issue: "activate: command not found"
+**Solution:**
+```bash
+# Recreate venv
+cd ~/TACOS
+python3 -m venv venv
+
+# Activate it
+source venv/bin/activate
+
+# Reinstall requirements
+pip install -r requirements.txt
+```
+
+## Emergency Recovery
+
+If TACOS is completely broken:
+
+```bash
+# 1. Start fresh
+rm -rf ~/TACOS/venv ~/TACOS/tacos.db
+
+# 2. Reinstall
+cd ~/TACOS
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+
+# 3. Verify
+bash verify_install.sh
+
+# 4. Run
+python3 TACOSv2v5.py
+```
+
+## Getting More Help
+
+```bash
+# Check system logs
+journalctl -xe | tail -50
+
+# Check apt history
+cat /var/log/apt/history.log | tail -20
+
+# Check Python errors in detail
+python3 -u TACOSv2v5.py 2>&1
+
+# Enable verbose mode for troubleshooting
+python3 -c "import sys; print(sys.path)"
+# Should show venv paths first
+```
+
+## Performance Tuning
+
+For optimal performance on Raspberry Pi 5:
+
+```bash
+# 1. Enable CPU frequency scaling
+sudo apt install cpufrequtils
+sudo systemctl enable ondemand
+sudo systemctl start ondemand
+
+# 2. Disable unnecessary services
+sudo systemctl disable bluetooth  # If not needed
+sudo systemctl disable avahi-daemon  # If not needed
+
+# 3. Increase GPU memory if headless
+# Edit /boot/firmware/config.txt
+sudo nano /boot/firmware/config.txt
+# Add: gpu_mem=16 (minimal for headless)
+
+# 4. Enable hardware features in TACOS
+# GPS reads will be faster if:
+sudo systemctl enable gpsd
+sudo systemctl start gpsd
+```
+
+---
+
+**If still stuck:** Check all error messages carefully, search the exact error text, and verify that all prerequisites from `setup_rpi.sh` completed successfully.

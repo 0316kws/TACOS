@@ -1,0 +1,141 @@
+# TACOS CYBERDECK - QUICK START
+
+## First Time Setup (Pi)
+```bash
+cd ~/TACOS
+sudo bash setup_rpi.sh      # ~30 mins, answer Y to prompts
+```
+
+## Running TACOS
+```bash
+cd ~/TACOS
+source venv/bin/activate
+python3 TACOSv2v5.py
+```
+
+## Main Menu Navigation
+- ↑ ↓ = Move cursor
+- ENTER = Select
+- ESC = Exit to Main Menu (or Exit app from Main Menu)
+
+## Menu Functions
+
+### 🤖 LLM Assistant
+- Ask tactical questions (requires model loaded)
+- Responses limited to 300 tokens for speed
+- Type `exit` to return, or press ESC during input
+
+### 📚 Offline Library
+- Browse categorized guides
+- PDF viewer (terminal or GUI)
+- Search content within docs
+
+### 🔍 Global Search
+- Full-text search across library
+- First run: Rebuild Index (~5 mins)
+- ESC cancels input or returns to menu
+- Navigate results, open PDFs
+
+### 🛰️ GPS Status
+- Current position (lat/lon/alt)
+- MGRS coordinate display
+- Requires: GPS hardware + gpsd
+
+### 🗺️ Launch GPXSee
+- Standalone mapping application
+- Load mbtiles files from maps/
+- Works offline with stored maps
+
+### 📝 Notes
+- View existing notes
+- Create new notes
+- Type `:wq` on new line to save (ESC to cancel)
+
+### 📊 System Stats
+- CPU / RAM / Disk usage
+- CPU temperature (°C)
+- Battery status & charge %
+- Real-time monitoring
+
+## System Status Indicators
+
+| Metric | Good | Warn | Critical |
+|--------|------|------|----------|
+| CPU Temp | <60°C | 60-80°C | >80°C |
+| CPU Usage | <70% | 70-90% | >90% |
+| Memory | <75% | 75-90% | >90% |
+| Disk | <80% | 80-95% | >95% |
+
+## File Locations
+- Main app: `TACOSv2v5.py`
+- Guides: `library/` (18 categories)
+- Models: `models/` (GGUF format)
+- Maps: `maps/` (mbtiles format)
+- Notes: `notes/` (auto-created)
+- Search DB: `tacos.db` (auto-created)
+
+## Common Issues
+
+**"Model not found"**
+→ Check `models/` folder has .gguf file
+
+**"Library not found"**
+→ Verify `library/` folder exists
+
+**"GPS not working"**
+→ Check device: `ls /dev/tty*`
+→ Enable: `sudo systemctl start gpsd`
+
+**Slow LLM responses**
+→ Normal (7B model on Pi5 = 5-15 sec)
+→ Larger models slower
+
+## Power Saving
+
+```bash
+# Monitor real-time stats
+python3 TACOSv2v5.py → System Stats menu
+
+# Reduce CPU threads (if overheating):
+# Edit TACOSv2v5.py, find "n_threads", reduce
+
+# Enable CPU scaling:
+sudo apt install cpufrequtils
+sudo systemctl start ondemand
+```
+
+## Tips & Tricks
+
+✓ **Fast Index Rebuild** - First run takes time, but searches are instant after
+✓ **PDF Viewer Modes** - Press ENTER for GUI, ESC for terminal view
+✓ **GPS Privacy** - All coordinates stay local, never transmitted
+✓ **Offline Complete** - Works without internet after setup
+✓ **Virtual Environment** - Always `source venv/bin/activate` before running
+
+## Emergency Commands
+
+```bash
+# Full screen clear
+clear
+
+# Check disk space
+df -h
+
+# Check running processes
+ps aux | grep python
+
+# Kill stuck process
+pkill -f TACOSv2v5
+
+# View system logs
+dmesg | tail -20
+
+# Test GPS hardware
+gpsd -D 5 /dev/ttyACM0
+```
+
+## Contact Resources
+All embedded in system prompt → see TACOSv2v5.py line ~65
+
+---
+**Keep this quick reference accessible on the cyberdeck!**
